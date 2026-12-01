@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Who Influences Me? — Qui façonne l'info que vous recevez en France</title>
+  <meta name="description" content="Who Influences Me? est une cartographie interactive et sourcée de la propriété des médias d'information français — pour voir qui, in fine, influence ce que vous lisez, regardez et écoutez.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='4' fill='%23a3231e'/%3E%3Cg stroke='%23a3231e' stroke-width='1.6' fill='none'%3E%3Cpath d='M3 5 L12 13'/%3E%3Cpath d='M29 5 L20 13'/%3E%3Cpath d='M3 27 L12 19'/%3E%3Cpath d='M29 27 L20 19'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="data.js"></script>
+
+  <!--
+    Cloudflare Web Analytics — sans cookie, sans bandeau, conforme RGPD.
+    1) Crée un compte gratuit sur https://dash.cloudflare.com/sign-up
+    2) Dans "Analytics & Logs" > "Web Analytics" > "Add a site", colle l'URL du site
+    3) Copie le token (chaîne hex d'environ 32 caractères) et remplace VOTRE_TOKEN_CLOUDFLARE ci-dessous
+  -->
+  <script defer src="https://static.cloudflareinsights.com/beacon.min.js"
+          data-cf-beacon='{"token": "VOTRE_TOKEN_CLOUDFLARE"}'></script>
+</head>
+<body data-theme="light">
+  <div id="loader" class="loader">
+    <div class="loader-brand">Who Influences Me<em>?</em></div>
+    <div class="spinner"></div>
+    <p>Construction du réseau…</p>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
+          <circle cx="16" cy="16" r="4" fill="currentColor"/>
+          <g stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <path d="M3 5 L12 13"/><path d="M29 5 L20 13"/>
+            <path d="M3 27 L12 19"/><path d="M29 27 L20 19"/>
+          </g>
+          <g fill="currentColor" opacity="0.65">
+            <circle cx="3" cy="5" r="1.8"/><circle cx="29" cy="5" r="1.8"/>
+            <circle cx="3" cy="27" r="1.8"/><circle cx="29" cy="27" r="1.8"/>
+          </g>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1><span class="brand-name">Who Influences Me<em>?</em></span></h1>
+        <p class="sub" id="metaSubtitle">Qui façonne l'information française — cartographie actionnariale à jour du <strong>1<sup>er</sup> décembre 2026</strong>.</p>
+      </div>
+    </div>
+    <nav class="actions">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-view="graph" role="tab"><span class="tab-icon">◉</span>Graphe</button>
+        <button class="tab" data-view="list" role="tab"><span class="tab-icon">≡</span>Table</button>
+        <button class="tab" data-view="sources" role="tab"><span class="tab-icon">§</span>Sources</button>
+        <button class="tab" data-view="legal" role="tab"><span class="tab-icon">⚖</span>Légal</button>
+      </div>
+      <button class="donate-btn" id="donateBtn">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 21s-7-4.35-7-10a4 4 0 017-2.65A4 4 0 0119 11c0 5.65-7 10-7 10z"/></svg>
+        Soutenir
+      </button>
+      <button class="icon-btn" id="themeBtn" title="Basculer le thème" aria-label="Basculer le thème">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <div class="modal" id="donateModal" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-card" role="dialog" aria-labelledby="donateTitle" aria-modal="true">
+      <button class="modal-close" data-close="1" aria-label="Fermer">✕</button>
+      <div class="modal-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M12 21s-7-4.35-7-10a4 4 0 017-2.65A4 4 0 0119 11c0 5.65-7 10-7 10z"/></svg>
+      </div>
+      <h2 id="donateTitle">Soutenez <em>Who Influences Me?</em></h2>
+      <p class="modal-lead">Ce projet est indépendant, sans publicité et sans affiliation à aucun groupe de presse. Son maintien — vérification des sources, mise à jour des données, hébergement — repose uniquement sur les dons de ses lecteurs.</p>
+
+      <div class="amount-grid" id="amountGrid">
+        <button class="amount" data-amount="3">3&nbsp;€<span>Café</span></button>
+        <button class="amount selected" data-amount="10">10&nbsp;€<span>Soutien</span></button>
+        <button class="amount" data-amount="25">25&nbsp;€<span>Généreux</span></button>
+        <button class="amount" data-amount="50">50&nbsp;€<span>Mécène</span></button>
+      </div>
+      <div class="amount-custom">
+        <label for="customAmount">ou montant libre</label>
+        <div class="custom-wrap">
+          <input type="number" id="customAmount" min="1" step="1" placeholder="…">
+          <span>€</span>
+        </div>
+      </div>
+
+      <div class="pay-options">
+        <a href="#" class="pay-btn pay-paypal" id="paypalBtn" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7.3 4h7.5c2.7 0 4.6 1.3 4 4.3-.6 3.5-3 5-6.3 5h-2l-.9 5.7a.5.5 0 01-.5.4H6.5a.4.4 0 01-.4-.5l2.2-14a.6.6 0 01.6-.5l-1.6-.4z"/></svg>
+          PayPal
+        </a>
+        <a href="#" class="pay-btn pay-kofi" id="kofiBtn" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M4 4h14a3 3 0 013 3v5a4 4 0 01-4 4h-1v1a3 3 0 01-3 3H6a3 3 0 01-3-3V5a1 1 0 011-1zm13 4v6h1a2 2 0 002-2V8h-3z"/></svg>
+          Ko-fi
+        </a>
+        <a href="#" class="pay-btn pay-stripe" id="stripeBtn" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M11.5 10.1c0-.8.7-1.1 1.8-1.1 1.6 0 3.7.5 5.3 1.4V5.6a14.2 14.2 0 00-5.3-1C9 4.6 6.2 6.7 6.2 10c0 5.4 7.5 4.5 7.5 6.8 0 1-.8 1.3-2 1.3-1.8 0-4.1-.7-5.9-1.8v4.9A15 15 0 0012 22.4c4.4 0 7.4-2.2 7.4-5.6 0-5.8-7.9-4.7-7.9-6.7z"/></svg>
+          Carte bancaire
+        </a>
+      </div>
+
+      <p class="modal-foot">Virement SEPA, chèque ou autre moyen&nbsp;: écrivez-nous. Merci d'avance pour votre soutien.</p>
+    </div>
+  </div>
+
+  <div class="statbar">
+    <div class="stat"><span class="stat-num" id="stat-owners">—</span><span class="stat-label">propriétaires</span></div>
+    <div class="stat"><span class="stat-num" id="stat-groups">—</span><span class="stat-label">groupes</span></div>
+    <div class="stat"><span class="stat-num" id="stat-media">—</span><span class="stat-label">médias</span></div>
+    <div class="stat"><span class="stat-num" id="stat-links">—</span><span class="stat-label">liens capitalistiques</span></div>
+    <div class="stat concentration"><span class="stat-num" id="stat-concentration">—</span><span class="stat-label">médias contrôlés par les 5 principaux acteurs privés</span></div>
+  </div>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="panel">
+        <div class="field">
+          <label for="search" class="field-label">Recherche</label>
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input type="search" id="search" placeholder="Un média ou propriétaire…" autocomplete="off">
+          </div>
+          <div class="search-results" id="searchResults"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3 class="panel-title">Filtres</h3>
+        <div class="field">
+          <span class="field-label">Médias</span>
+          <div class="chips" id="mediaFilters">
+            <label><input type="checkbox" value="press" checked><span class="chip chip-press">Presse</span></label>
+            <label><input type="checkbox" value="audio" checked><span class="chip chip-audio">Radio</span></label>
+            <label><input type="checkbox" value="tv" checked><span class="chip chip-tv">TV</span></label>
+            <label><input type="checkbox" value="online" checked><span class="chip chip-online">En ligne</span></label>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">Propriétaires</span>
+          <div class="chips" id="ownerFilters">
+            <label><input type="checkbox" value="person" checked><span class="chip chip-person">Personne</span></label>
+            <label><input type="checkbox" value="family" checked><span class="chip chip-family">Famille</span></label>
+            <label><input type="checkbox" value="group" checked><span class="chip chip-group">Groupe</span></label>
+            <label><input type="checkbox" value="state" checked><span class="chip chip-state">État</span></label>
+            <label><input type="checkbox" value="institution" checked><span class="chip chip-inst">Institution</span></label>
+          </div>
+        </div>
+        <button class="btn btn-ghost" id="resetBtn">Réinitialiser</button>
+      </section>
+
+      <section class="panel" id="detailsPanel">
+        <h3 class="panel-title">Détails</h3>
+        <p class="hint">Sélectionnez un nœud pour voir son réseau capitalistique et le détail de ses parts.</p>
+      </section>
+
+      <section class="panel legend">
+        <h3 class="panel-title">Légende</h3>
+        <div class="legend-grid">
+          <div class="legend-col">
+            <h4>Propriétaires</h4>
+            <ul>
+              <li><span class="dot d-person"></span>Personne</li>
+              <li><span class="dot d-family"></span>Famille</li>
+              <li><span class="dot d-group"></span>Groupe</li>
+              <li><span class="dot d-state"></span>État</li>
+              <li><span class="dot d-inst"></span>Institution</li>
+            </ul>
+          </div>
+          <div class="legend-col">
+            <h4>Médias</h4>
+            <ul>
+              <li><span class="dot sq d-press"></span>Presse écrite</li>
+              <li><span class="dot sq d-audio"></span>Radio</li>
+              <li><span class="dot sq d-tv"></span>Audiovisuel</li>
+              <li><span class="dot sq d-online"></span>En ligne</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <section class="stage" id="stage">
+      <svg id="graph" aria-label="Graphe des propriétaires et médias"></svg>
+      <div class="hud">
+        <button class="icon-btn" id="zoomIn" title="Zoom avant">+</button>
+        <button class="icon-btn" id="zoomOut" title="Zoom arrière">−</button>
+        <button class="icon-btn" id="zoomFit" title="Recentrer">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V5a2 2 0 012-2h4M21 9V5a2 2 0 00-2-2h-4M3 15v4a2 2 0 002 2h4M21 15v4a2 2 0 01-2 2h-4"/></svg>
+        </button>
+      </div>
+      <div class="tooltip" id="tooltip" role="tooltip"></div>
+      <div class="banner" id="selectionBanner" hidden>
+        <span class="banner-text" id="selectionText"></span>
+        <button class="banner-close" id="selectionClose">✕</button>
+      </div>
+    </section>
+
+    <section class="list-view" id="listView" hidden>
+      <div class="list-toolbar">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input type="search" id="listSearch" placeholder="Filtrer le tableau…">
+        </div>
+        <span class="list-count" id="listCount"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="listTable">
+          <thead>
+            <tr>
+              <th data-sort="owner">Propriétaire <span class="sort-arrow"></span></th>
+              <th data-sort="ownerType">Type</th>
+              <th data-sort="media">Média / Entité</th>
+              <th data-sort="mediaType">Catégorie</th>
+              <th data-sort="percent" class="num">Part</th>
+              <th>Note</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sources-view" id="legalView" hidden>
+      <div class="sources-inner">
+        <h2>Informations légales</h2>
+        <p class="lead">Conformément à la législation française (loi n° 2004-575 du 21 juin 2004 pour la confiance dans l'économie numérique et au Règlement général sur la protection des données), les informations suivantes sont portées à la connaissance des visiteurs du site <em>Who Influences Me?</em>.</p>
+
+        <h3>Mentions légales</h3>
+        <div class="legal-card">
+          <dl class="legal-grid">
+            <dt>Éditeur du site</dt>
+            <dd><em>[Prénom Nom ou raison sociale]</em><br>
+            <em>[Adresse postale complète]</em><br>
+            <em>[Téléphone]</em> · <em>[email de contact]</em></dd>
+
+            <dt>Directeur de la publication</dt>
+            <dd><em>[Prénom Nom]</em></dd>
+
+            <dt>Statut</dt>
+            <dd><em>[Particulier / Association loi 1901 n° RNA Wxxxxxxxxx / SIRET xxxxxxxxxxxxx]</em></dd>
+
+            <dt>Hébergeur</dt>
+            <dd><em>[Nom de l'hébergeur]</em><br>
+            <em>[Adresse postale]</em><br>
+            <em>[Téléphone]</em></dd>
+
+            <dt>Propriété intellectuelle</dt>
+            <dd>La structure du site, le code source, la charte graphique et la visualisation D3 sont la propriété de l'éditeur, sous licence <strong>Creative Commons BY-NC-SA 4.0</strong>. Les données actionnariales sont des faits publics issus de sources ouvertes (documents AMF, communiqués officiels, presse économique). Les logos des médias affichés via le service Google Favicons restent la propriété de leurs titulaires respectifs ; leur reproduction relève de l'<strong>usage nominatif à des fins éditoriales et informationnelles</strong>, sans suggestion de lien commercial ou d'endossement.</dd>
+
+            <dt>Signalement d'erreur</dt>
+            <dd>Ce site s'efforce de présenter des informations exactes et à jour. Si vous identifiez une donnée erronée, veuillez le signaler à <em>[email]</em>&nbsp;: toute correction factuelle est traitée dans les meilleurs délais.</dd>
+          </dl>
+        </div>
+
+        <h3>Politique de confidentialité</h3>
+        <div class="legal-card">
+          <h4>Données collectées</h4>
+          <p>Le site <em>Who Influences Me?</em> ne collecte <strong>aucune donnée personnelle nominative</strong> sur ses visiteurs. Aucun formulaire, aucun compte utilisateur, aucun traceur publicitaire.</p>
+
+          <h4>Mesure d'audience</h4>
+          <p>Le site utilise <strong>Cloudflare Web Analytics</strong>, un service de mesure d'audience <strong>sans cookie</strong> et <strong>sans identifiant persistant</strong>. Il enregistre uniquement, de façon agrégée et anonyme&nbsp;:</p>
+          <ul>
+            <li>L'URL de la page consultée et l'URL référente&nbsp;;</li>
+            <li>Le type de navigateur, le système d'exploitation et la résolution d'écran&nbsp;;</li>
+            <li>Le pays d'origine (déduit de l'adresse IP, qui n'est <strong>pas stockée</strong>).</li>
+          </ul>
+          <p>Aucune information ne permet d'identifier un visiteur ni de le suivre entre les sessions ou entre les sites. En application de l'<a href="https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies-solutions-pour-les-outils-de-mesure-daudience" target="_blank" rel="noopener">exemption de consentement de la CNIL</a> pour les outils strictement limités à la mesure d'audience anonyme, <strong>aucun bandeau de consentement n'est requis</strong>. La politique complète de Cloudflare est disponible sur <a href="https://www.cloudflare.com/web-analytics-privacy/" target="_blank" rel="noopener">cloudflare.com/web-analytics-privacy</a>.</p>
+
+          <h4>Stockage local</h4>
+          <p>Le site utilise uniquement le <code>localStorage</code> du navigateur pour mémoriser votre préférence de thème (clair/sombre). Cette information reste sur votre appareil et n'est jamais transmise.</p>
+
+          <h4>Ressources tierces</h4>
+          <p>Le site charge quelques ressources depuis des serveurs tiers&nbsp;:</p>
+          <ul>
+            <li><strong>Google Fonts</strong> (polices Fraunces et Inter) — soumis à la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">politique de confidentialité de Google</a>.</li>
+            <li><strong>Google S2 Favicons</strong> (icônes des médias) — même politique.</li>
+            <li><strong>D3.js</strong> depuis le CDN <code>d3js.org</code>.</li>
+            <li><strong>Cloudflare Web Analytics</strong> (<code>static.cloudflareinsights.com</code>) — mesure d'audience anonyme décrite ci-dessus.</li>
+          </ul>
+          <p>Ces services peuvent, de par leur nature technique, enregistrer votre adresse IP de façon transitoire. Si vous souhaitez bloquer ces appels, utilisez un bloqueur réseau ou un navigateur avec protection renforcée.</p>
+
+          <h4>Cookies</h4>
+          <p>Le site <strong>ne dépose aucun cookie</strong>, ni de première ni de tierce partie.</p>
+
+          <h4>Vos droits (RGPD)</h4>
+          <p>Aucune donnée personnelle n'étant collectée, les droits d'accès, de rectification, d'opposition ou de suppression prévus aux articles 15 à 22 du RGPD n'ont pas d'objet. Vous pouvez néanmoins contacter l'éditeur à <em>[email]</em> pour toute question.</p>
+        </div>
+
+        <h3>Avertissement éditorial</h3>
+        <div class="legal-card">
+          <p>Les données présentées ont vocation à <strong>informer et éclairer le débat public</strong> sur la concentration de la propriété des médias en France. Elles sont strictement factuelles (parts de capital, chaînes de holdings, dates d'opérations) et ne constituent ni une opinion, ni un jugement sur la ligne éditoriale des titres cités. Les sources de chaque donnée sont accessibles dans l'onglet <em>Sources</em>.</p>
+          <p>Malgré la rigueur apportée à la vérification, des erreurs ou des évolutions non répertoriées peuvent subsister. Le droit de réponse et de rectification est garanti à toute personne physique ou morale citée&nbsp;: contactez <em>[email]</em>.</p>
+        </div>
+
+        <h3>Contact</h3>
+        <div class="legal-card contact-card">
+          <p><strong>Pour toute question, correction ou demande de retrait&nbsp;:</strong></p>
+          <p class="contact-email"><a href="mailto:contact@example.com">contact@example.com</a></p>
+          <p class="hint" style="margin-top:12px">Les demandes de rectification de données factuelles sont traitées en priorité. Merci de joindre, si possible, la source primaire justifiant la correction demandée.</p>
+        </div>
+
+        <p class="legal-foot">Dernière mise à jour des présentes mentions&nbsp;: <strong>1<sup>er</sup> décembre 2026</strong>.</p>
+      </div>
+    </section>
+
+    <section class="sources-view" id="sourcesView" hidden>
+      <div class="sources-inner">
+        <h2>À propos de <em>Who Influences Me?</em></h2>
+        <p class="lead"><strong>Who Influences Me?</strong> part d'une question simple : quand j'ouvre un journal, j'allume la radio ou je scrolle sur mon fil d'info, <em>qui</em>, en dernier ressort, écrit le chèque&nbsp;? La propriété du capital n'est pas la ligne éditoriale, mais elle en est le cadre. Voir ce cadre, c'est reprendre un peu de prise sur ce qu'on lit.</p>
+        <h3>Sources et méthode</h3>
+        <p class="lead">Les données proviennent de l'infographie <em>« Médias français : qui possède quoi ? »</em> publiée par <strong>Le Monde diplomatique</strong> et <strong>Acrimed</strong> (édition d'avril 2025, 20<sup>e</sup> mise à jour en décembre 2025) et ont été vérifiées, corrigées et complétées par croisement avec les sources ci-dessous. Elles reflètent l'état des structures capitalistiques au <strong>1<sup>er</sup> décembre 2026</strong>.</p>
+
+        <h3>Changements majeurs vérifiés depuis l'infographie d'avril 2025</h3>
+        <ul class="changelog" id="verifiedChanges"></ul>
+
+        <h3>Sources principales consultées</h3>
+        <ul class="sources-list">
+          <li><a href="https://www.monde-diplomatique.fr/cartes/PPA" target="_blank" rel="noopener">Le Monde diplomatique — infographie « Qui possède quoi ? »</a></li>
+          <li><a href="https://www.acrimed.org/" target="_blank" rel="noopener">Acrimed — Action critique Médias</a></li>
+          <li><a href="https://www.vivendi.com/en/press-release/vivendis-shareholders-meeting-approves-the-spin-off-project-by-more-than-97-5/" target="_blank" rel="noopener">Vivendi — communiqué scission 9 décembre 2024</a></li>
+          <li><a href="https://www.bollore.com/wp-content/uploads/2026/09/2026-09-16-bol-h1-26-fr-def.pdf" target="_blank" rel="noopener">Bolloré SE — rapport semestriel 2026</a></li>
+          <li><a href="https://www.webdisclosure.com/press-release/lagardere-epa-mmb-lagardere-and-lvmh-complete-the-sale-of-paris-match-paris-match-joins-the-lvmh-group-lt3koBm0EUA" target="_blank" rel="noopener">Lagardère — cession Paris Match à LVMH (01/10/2024)</a></li>
+          <li><a href="https://fr.wikipedia.org/wiki/RMC_BFM_(entreprise)" target="_blank" rel="noopener">RMC BFM — chronologie du rachat par CMA CGM</a></li>
+          <li><a href="https://www.globenewswire.com/news-release/2024/06/18/2900667/0/en/communique-de-presse-cr%c3%a9dit-agricole-nord-de-france-et-groupe-rossel-la-voix.html" target="_blank" rel="noopener">Crédit Agricole Nord de France — sortie Rossel La Voix (18/06/2024)</a></li>
+          <li><a href="https://www.strategies.fr/actualites/medias/LQ6363856C/lart-subtil-des-fondations-actionnaires.html" target="_blank" rel="noopener">Stratégies — Xavier Niel, Fonds pour l'indépendance de la presse</a></li>
+          <li><a href="https://www.ccfi.asso.fr/lactionnariat-du-groupe-le-monde-en-2026/" target="_blank" rel="noopener">CCFI — actionnariat Groupe Le Monde en 2026</a></li>
+          <li><a href="https://www.ozap.com/actu/-l-express-alain-weill-recupere-toutes-les-parts-de-patrick-drahi-et-devient-l-unique-actionnaire-de-l-hebdomadaire/634840" target="_blank" rel="noopener">Puremédias — Alain Weill, actionnaire unique de L'Express</a></li>
+          <li><a href="https://www.data.gouv.fr/datasets/medias-francais-qui-possede-quoi" target="_blank" rel="noopener">data.gouv.fr — dataset ouvert « Médias français »</a></li>
+        </ul>
+
+        <h3>Méthode</h3>
+        <ul class="method">
+          <li><strong>Périmètre</strong> : médias d'information généralistes (nationaux, régionaux, hebdomadaires), audiovisuel public, titres en ligne majeurs. Les groupes de presse indépendants et la presse alternative ne sont pas représentés.</li>
+          <li><strong>Parts affichées</strong> : parts du capital détenues, sauf mention « droits de vote » en note. Les contrôles effectifs (produits des parts le long d'une chaîne) sont calculés à la volée dans le panneau de détail.</li>
+          <li><strong>Vérification</strong> : chaque participation significative a été recoupée avec au moins une source datée de moins de 24 mois. En cas de divergence entre sources, la valeur la plus récente issue d'un document officiel (rapport annuel, communiqué AMF) a été retenue.</li>
+          <li><strong>Limites</strong> : les montages financiers complexes (holdings en cascade, droits de vote doubles, pactes d'actionnaires) sont simplifiés pour la lisibilité. La carte est un support de compréhension, pas un registre juridique.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span><strong>Who Influences Me?</strong> · d'après <a href="https://www.monde-diplomatique.fr/" target="_blank" rel="noopener">Le Monde diplomatique</a> & <a href="https://www.acrimed.org/" target="_blank" rel="noopener">Acrimed</a> · visualisation D3.js.</span>
+    <span class="footer-right">
+      <a href="#" class="footer-link" data-view="legal">Mentions légales</a>
+      <a href="#" class="footer-link" data-view="legal">Confidentialité</a>
+      <a href="#" class="footer-link" data-view="legal">Contact</a>
+      <span class="footer-sep">·</span>
+      Dernière vérification&nbsp;: <strong>01/12/2026</strong>
+    </span>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

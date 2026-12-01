@@ -1,0 +1,21 @@
+# OS / Editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Dépendances node (si un jour un bundler est ajouté)
+node_modules/
+
+# Fichiers locaux de brouillon
+scratch/
+tmp/
+
+# Image source (grosse, pas nécessaire au site publié)
+poster_medias_francais_*.png
+
+# Cache
+.cache/
